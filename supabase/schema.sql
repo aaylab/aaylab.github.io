@@ -35,3 +35,15 @@ create table if not exists subscribers (
   subscribed_at timestamptz not null default now(),
   is_active boolean not null default true
 );
+
+create table if not exists site_content (
+  id text primary key,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists site_settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);

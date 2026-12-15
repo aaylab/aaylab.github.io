@@ -1,22 +1,135 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AdminAuthProvider, useAdminAuth } from "@/lib/admin-auth";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { WRITINGS } from "@/data/writings";
+import {
+  DEFAULT_SITE_CONTENT,
+  SiteContent,
+  loadLocalSiteContent,
+  saveSiteContent,
+} from "@/lib/site-content";
+import type { LocalSubscriber } from "@/components/newsletter-form";
+
+type AdminTab = "writings" | "pages" | "subscribers" | "security";
 
 function AdminDashboard() {
-  const { logout } = useAdminAuth();
+  const { logout, changePassword } = useAdminAuth();
+  const [activeTab, setActiveTab] = useState<AdminTab>("writings");
+
+  // Page Copy state
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [pageSaved, setPageSaved] = useState(false);
+
+  // Subscribers state
+  const [subscribers, setSubscribers] = useState<LocalSubscriber[]>([]);
+  const [copiedEmails, setCopiedEmails] = useState(false);
+
+  // Security / Password state
+  const [currentPass, setCurrentPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [passMsg, setPassMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    setSiteContent(loadLocalSiteContent());
+
+    try {
+      const localSubs: LocalSubscriber[] = JSON.parse(
+        localStorage.getItem("aylab_subscribers") || "[]"
+      );
+      setSubscribers(localSubs);
+    } catch {
+      // ignore
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      (async () => {
+        try {
+          const { data } = await supabase
+            .from("subscribers")
+            .select("email, subscribed_at")
+            .eq("is_active", true)
+            .order("subscribed_at", { ascending: false });
+          if (data) {
+            setSubscribers(
+              data.map((d) => ({
+                email: d.email,
+                subscribedAt: d.subscribed_at,
+              }))
+            );
+          }
+        } catch {
+          // ignore
+        }
+      })();
+    }
+  }, []);
+
+  const handleSavePages = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveSiteContent(siteContent);
+    setPageSaved(true);
+    setTimeout(() => setPageSaved(false), 3000);
+  };
+
+  const handleResetPages = async () => {
+    setSiteContent(DEFAULT_SITE_CONTENT);
+    await saveSiteContent(DEFAULT_SITE_CONTENT);
+    setPageSaved(true);
+    setTimeout(() => setPageSaved(false), 3000);
+  };
+
+  const handleCopyEmails = async () => {
+    const list = subscribers.map((s) => s.email).join(", ");
+    if (!list) return;
+    await navigator.clipboard.writeText(list);
+    setCopiedEmails(true);
+    setTimeout(() => setCopiedEmails(false), 2500);
+  };
+
+  const handleExportCsv = () => {
+    const csv = [
+      "email,subscribed_at",
+      ...subscribers.map((s) => `${s.email},${s.subscribedAt}`),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "aylab-subscribers.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassMsg(null);
+    if (newPass !== confirmPass) {
+      setPassMsg({ type: "err", text: "New passphrases do not match." });
+      return;
+    }
+    const res = await changePassword(currentPass, newPass);
+    if (!res.ok) {
+      setPassMsg({ type: "err", text: res.error || "Could not update passphrase." });
+      return;
+    }
+    setPassMsg({ type: "ok", text: "Passphrase updated successfully." });
+    setCurrentPass("");
+    setNewPass("");
+    setConfirmPass("");
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-16 md:py-20">
       {/* Top bar */}
-      <div className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div>
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#E08A54]" />
-            <span className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-wider text-[#E08A54]">
+            <span className="h-2 w-2 rounded-full bg-[var(--accent-bright)]" />
+            <span className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-wider text-[var(--accent-bright)]">
               Studio Workspace
             </span>
           </div>
@@ -28,11 +141,12 @@ function AdminDashboard() {
         <div className="flex items-center gap-3">
           <Link
             href="/admin/editor"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#C87A4B] px-4 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[#E08A54]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[var(--accent-bright)]"
           >
             <span>+ Draft New Piece</span>
           </Link>
           <button
+            type="button"
             onClick={logout}
             className="rounded-lg border border-[var(--border)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
           >
@@ -41,104 +155,409 @@ function AdminDashboard() {
         </div>
       </div>
 
-      {/* Supabase status banner */}
-      <div className="mb-10 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/60 p-5">
-        <h3 className="font-[family-name:var(--font-headline)] text-sm font-bold text-[var(--fg)]">
-          Backend Storage:{" "}
-          {isSupabaseConfigured ? (
-            <span className="text-[#E08A54]">Supabase Connected ✓</span>
-          ) : (
-            <span className="text-[var(--fg-muted)]">Local Storage / Repo Mode</span>
-          )}
-        </h3>
-        <p className="mt-1 font-[family-name:var(--font-body)] text-xs leading-relaxed text-[var(--fg-muted)]">
-          {isSupabaseConfigured
-            ? "New publications synchronize directly with your remote database."
-            : "Running in local draft mode. Connect NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to sync with remote cloud storage."}
-        </p>
+      {/* Section Tabs */}
+      <div className="mb-8 flex flex-wrap gap-2">
+        {(
+          [
+            { id: "writings", label: `Writings (${WRITINGS.length})` },
+            { id: "pages", label: "Edit Page Copy" },
+            { id: "subscribers", label: `Newsletter (${subscribers.length})` },
+            { id: "security", label: "Security" },
+          ] as { id: AdminTab; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-full px-4 py-1.5 font-[family-name:var(--font-body)] text-xs font-medium transition-colors ${
+              activeTab === tab.id
+                ? "bg-[var(--accent)] text-[#F6F3EE]"
+                : "border border-[var(--border)] bg-[var(--bg-raised)]/50 text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Overview Stats */}
-      <div className="mb-12 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-4">
-          <p className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Total Pieces
-          </p>
-          <p className="mt-1 font-[family-name:var(--font-headline)] text-2xl font-bold text-[var(--fg)]">
-            {WRITINGS.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-4">
-          <p className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Published
-          </p>
-          <p className="mt-1 font-[family-name:var(--font-headline)] text-2xl font-bold text-[#E08A54]">
-            {WRITINGS.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-4">
-          <p className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Drafts
-          </p>
-          <p className="mt-1 font-[family-name:var(--font-headline)] text-2xl font-bold text-[var(--fg-muted)]">
-            0
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-4">
-          <p className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Genres
-          </p>
-          <p className="mt-1 font-[family-name:var(--font-headline)] text-2xl font-bold text-[var(--fg)]">
-            5
-          </p>
-        </div>
-      </div>
+      {/* TAB 1: WRITINGS */}
+      {activeTab === "writings" && (
+        <div>
+          <div className="mb-8 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/60 p-5">
+            <h3 className="font-[family-name:var(--font-headline)] text-sm font-bold text-[var(--fg)]">
+              Backend Storage:{" "}
+              {isSupabaseConfigured ? (
+                <span className="text-[var(--accent-bright)]">Supabase Connected ✓</span>
+              ) : (
+                <span className="text-[var(--fg-muted)]">Local Storage / Repo Mode</span>
+              )}
+            </h3>
+            <p className="mt-1 font-[family-name:var(--font-body)] text-xs leading-relaxed text-[var(--fg-muted)]">
+              {isSupabaseConfigured
+                ? "New publications, page edits, and subscribers synchronize with your remote Supabase database."
+                : "Running in local mode. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to sync across all devices."}
+            </p>
+          </div>
 
-      {/* Catalog List */}
-      <div>
-        <h2 className="mb-4 font-[family-name:var(--font-headline)] text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-          Catalog
-        </h2>
-
-        <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">
-          {WRITINGS.map((piece) => (
-            <div
-              key={piece.slug}
-              className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#C87A4B]/15 px-2 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-[#E08A54]">
-                    {piece.type}
-                  </span>
-                  <span className="font-[family-name:var(--font-mono)] text-xs text-[var(--fg-muted)]">
-                    {piece.date}
-                  </span>
+          <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">
+            {WRITINGS.map((piece) => (
+              <div
+                key={piece.slug}
+                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-[var(--accent-bright)]">
+                      {piece.type}
+                    </span>
+                    <span className="font-[family-name:var(--font-mono)] text-xs text-[var(--fg-muted)]">
+                      {piece.date}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 font-[family-name:var(--font-headline)] text-base font-bold text-[var(--fg)]">
+                    {piece.title}
+                  </h3>
                 </div>
-                <h3 className="mt-1 font-[family-name:var(--font-headline)] text-base font-bold text-[var(--fg)]">
-                  {piece.title}
-                </h3>
-              </div>
 
-              <div className="flex items-center gap-3">
-                <Link
-                  href={`/writing/${piece.slug}`}
-                  target="_blank"
-                  className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                >
-                  View live ↗
-                </Link>
-                <Link
-                  href={`/admin/editor?slug=${piece.slug}`}
-                  className="rounded border border-[var(--border)] px-2.5 py-1 font-[family-name:var(--font-body)] text-xs text-[#E08A54] hover:border-[#C87A4B]"
-                >
-                  Edit
-                </Link>
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/writing/${piece.slug}`}
+                    target="_blank"
+                    className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  >
+                    View live ↗
+                  </Link>
+                  <Link
+                    href={`/admin/editor?slug=${piece.slug}`}
+                    className="rounded border border-[var(--border)] px-2.5 py-1 font-[family-name:var(--font-body)] text-xs text-[var(--accent-bright)] hover:border-[var(--accent)]"
+                  >
+                    Edit
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: EDIT PAGE COPY */}
+      {activeTab === "pages" && (
+        <form onSubmit={handleSavePages} className="space-y-8">
+          {/* Home Page Copy */}
+          <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
+            <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
+              Home Page
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-[var(--fg-muted)]">Kicker Label</label>
+                <input
+                  type="text"
+                  value={siteContent.heroKicker}
+                  onChange={(e) =>
+                    setSiteContent({ ...siteContent, heroKicker: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--fg-muted)]">Hero Name</label>
+                <input
+                  type="text"
+                  value={siteContent.heroName}
+                  onChange={(e) =>
+                    setSiteContent({ ...siteContent, heroName: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                />
               </div>
             </div>
-          ))}
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">Subtitle</label>
+              <input
+                type="text"
+                value={siteContent.heroSubtitle}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, heroSubtitle: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">Hero Bio</label>
+              <textarea
+                rows={3}
+                value={siteContent.heroBio}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, heroBio: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs text-[var(--fg-muted)]">LinkedIn URL</label>
+                <input
+                  type="url"
+                  value={siteContent.linkedinUrl}
+                  onChange={(e) =>
+                    setSiteContent({ ...siteContent, linkedinUrl: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--fg-muted)]">GitHub URL</label>
+                <input
+                  type="url"
+                  value={siteContent.githubUrl}
+                  onChange={(e) =>
+                    setSiteContent({ ...siteContent, githubUrl: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--fg-muted)]">Substack URL</label>
+                <input
+                  type="url"
+                  value={siteContent.substackUrl}
+                  onChange={(e) =>
+                    setSiteContent({ ...siteContent, substackUrl: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* About Page Copy */}
+          <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
+            <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
+              About Page
+            </h2>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">Page Heading</label>
+              <input
+                type="text"
+                value={siteContent.aboutTitle}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, aboutTitle: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">
+                About Body (HTML supported)
+              </label>
+              <textarea
+                rows={7}
+                value={siteContent.aboutBodyHtml}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, aboutBodyHtml: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          {/* Now Page Copy */}
+          <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
+            <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
+              Now Page
+            </h2>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">Last Revised Label</label>
+              <input
+                type="text"
+                value={siteContent.nowUpdated}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, nowUpdated: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">
+                Now Body (HTML supported)
+              </label>
+              <textarea
+                rows={7}
+                value={siteContent.nowBodyHtml}
+                onChange={(e) =>
+                  setSiteContent({ ...siteContent, nowBodyHtml: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={handleResetPages}
+              className="rounded-lg border border-[var(--border)] px-4 py-2 text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              Reset to Defaults
+            </button>
+            <div className="flex items-center gap-3">
+              {pageSaved && (
+                <span className="text-xs font-medium text-[var(--accent-bright)]">
+                  Saved! ✓
+                </span>
+              )}
+              <button
+                type="submit"
+                className="rounded-lg bg-[var(--accent)] px-5 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] hover:bg-[var(--accent-bright)]"
+              >
+                Save Page Copy
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* TAB 3: NEWSLETTER SUBSCRIBERS */}
+      {activeTab === "subscribers" && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/50 p-5">
+            <div>
+              <h2 className="font-[family-name:var(--font-headline)] text-base font-bold text-[var(--fg)]">
+                Newsletter Subscribers ({subscribers.length})
+              </h2>
+              <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                Signups are saved to Supabase (when connected) &amp; local storage. Export CSV to import into Substack/Buttondown, or send a BCC dispatch.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleCopyEmails}
+                disabled={subscribers.length === 0}
+                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40"
+              >
+                {copiedEmails ? "Copied! ✓" : "Copy Emails"}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={subscribers.length === 0}
+                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40"
+              >
+                Export CSV
+              </button>
+              {subscribers.length > 0 && (
+                <a
+                  href={`mailto:?bcc=${encodeURIComponent(
+                    subscribers.map((s) => s.email).join(",")
+                  )}&subject=${encodeURIComponent("New dispatch from AY.LAB")}`}
+                  className="rounded-lg bg-[var(--accent)] px-3.5 py-1.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] hover:bg-[var(--accent-bright)]"
+                >
+                  Compose Email (BCC)
+                </a>
+              )}
+            </div>
+          </div>
+
+          {subscribers.length === 0 ? (
+            <div className="rounded-xl border border-[var(--border)] p-10 text-center text-xs text-[var(--fg-muted)]">
+              No subscribers yet. Test the subscribe form on the home page or any article!
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">
+              {subscribers.map((sub) => (
+                <div
+                  key={sub.email}
+                  className="flex items-center justify-between px-4 py-3 text-xs"
+                >
+                  <span className="font-[family-name:var(--font-mono)] text-[var(--fg)]">
+                    {sub.email}
+                  </span>
+                  <span className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--fg-muted)]">
+                    {new Date(sub.subscribedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      )}
+
+      {/* TAB 4: SECURITY / CHANGE PASSPHRASE */}
+      {activeTab === "security" && (
+        <div className="max-w-md rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
+          <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
+            Change Studio Passphrase
+          </h2>
+          <p className="mt-1 text-xs text-[var(--fg-muted)]">
+            Updates your admin passphrase in browser storage (and Supabase{" "}
+            <code>site_settings</code> when connected).
+          </p>
+
+          <form onSubmit={handleChangePassword} className="mt-5 space-y-3">
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">
+                Current Passphrase
+              </label>
+              <input
+                type="password"
+                required
+                value={currentPass}
+                onChange={(e) => setCurrentPass(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">
+                New Passphrase (min 6 chars)
+              </label>
+              <input
+                type="password"
+                required
+                value={newPass}
+                onChange={(e) => setNewPass(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--fg-muted)]">
+                Confirm New Passphrase
+              </label>
+              <input
+                type="password"
+                required
+                value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+
+            {passMsg && (
+              <p
+                className={`text-xs ${
+                  passMsg.type === "ok"
+                    ? "text-[var(--accent-bright)]"
+                    : "text-rose-500"
+                }`}
+              >
+                {passMsg.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-[var(--accent)] py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] hover:bg-[var(--accent-bright)]"
+            >
+              Update Passphrase
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -148,9 +567,9 @@ function PasswordGate() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = login(password);
+    const success = await login(password);
     if (!success) {
       setError(true);
     }
@@ -160,14 +579,14 @@ function PasswordGate() {
     <div className="flex min-h-[65vh] items-center justify-center px-6">
       <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--bg-raised)] p-8 shadow-xl">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#C87A4B]/15 text-[#E08A54]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-bright)]">
             🔒
           </div>
           <h1 className="mt-4 font-[family-name:var(--font-headline)] text-2xl font-bold text-[var(--fg)]">
             Studio Keyhole
           </h1>
           <p className="mt-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Enter your secret passphrase to unlock the publishing studio.
+            Enter your passphrase to unlock the publishing studio.
           </p>
         </div>
 
@@ -180,17 +599,17 @@ function PasswordGate() {
               setPassword(e.target.value);
               setError(false);
             }}
-            placeholder="Passphrase (default: aylab2026)"
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)] outline-none transition-colors focus:border-[#C87A4B]"
+            placeholder="Enter passphrase"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)] outline-none transition-colors focus:border-[var(--accent)]"
           />
           {error && (
             <p className="font-[family-name:var(--font-body)] text-xs text-rose-500">
-              Incorrect key. Please try again.
+              Incorrect passphrase. Please try again.
             </p>
           )}
           <button
             type="submit"
-            className="rounded-lg bg-[#C87A4B] py-2.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[#E08A54]"
+            className="rounded-lg bg-[var(--accent)] py-2.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[var(--accent-bright)]"
           >
             Unlock Studio
           </button>
