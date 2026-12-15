@@ -12,8 +12,10 @@ import {
   saveSiteContent,
 } from "@/lib/site-content";
 import type { LocalSubscriber } from "@/components/newsletter-form";
+import AdminProjectsTab from "@/components/admin-projects-tab";
+import AdminBooksTab from "@/components/admin-books-tab";
 
-type AdminTab = "writings" | "pages" | "subscribers" | "security";
+type AdminTab = "writings" | "projects" | "books" | "pages" | "subscribers" | "security";
 
 function AdminDashboard() {
   const { logout, changePassword, userEmail } = useAdminAuth();
@@ -295,6 +297,8 @@ function AdminDashboard() {
         {(
           [
             { id: "writings", label: `Writings (${mergedCatalog.length})` },
+            { id: "projects", label: "Projects" },
+            { id: "books", label: "Bookshelf" },
             { id: "pages", label: "Edit Page Copy" },
             { id: "subscribers", label: `Newsletter (${subscribers.length})` },
             { id: "security", label: "Security" },
@@ -425,6 +429,12 @@ function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {/* TAB: PROJECTS */}
+      {activeTab === "projects" && <AdminProjectsTab />}
+
+      {/* TAB: BOOKSHELF */}
+      {activeTab === "books" && <AdminBooksTab />}
 
       {/* TAB 2: EDIT PAGE COPY */}
       {activeTab === "pages" && (

@@ -4,6 +4,7 @@ export interface ProjectItem {
   description: string;
   fullStory: string;
   tags: string[];
+  coverImage?: string;
   liveUrl?: string;
   githubUrl?: string;
   year: string;

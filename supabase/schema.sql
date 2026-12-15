@@ -173,3 +173,65 @@ drop policy if exists "Admin can delete media" on storage.objects;
 create policy "Admin can delete media"
   on storage.objects for delete
   using (bucket_id = 'media' and auth.uid() is not null);
+
+-- 7. Projects table
+create table if not exists public.projects (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  title text not null,
+  description text not null default '',
+  full_story text not null default '',
+  tags text[] not null default '{}',
+  cover_image text not null default '',
+  live_url text not null default '',
+  github_url text not null default '',
+  year text not null default '2026',
+  status text not null default 'Active' check (status in ('Active', 'Completed', 'Research')),
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+grant select on public.projects to anon;
+grant all on public.projects to authenticated;
+
+alter table public.projects enable row level security;
+
+drop policy if exists "Public can read projects" on public.projects;
+create policy "Public can read projects"
+  on public.projects for select
+  using (true);
+
+drop policy if exists "Admin can manage projects" on public.projects;
+create policy "Admin can manage projects"
+  on public.projects for all
+  using (auth.uid() is not null)
+  with check (auth.uid() is not null);
+
+-- 8. Bookshelf table
+create table if not exists public.books (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  author text not null,
+  status text not null default 'reading' check (status in ('reading', 'read', 'recommend')),
+  note text not null default '',
+  cover_url text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+grant select on public.books to anon;
+grant all on public.books to authenticated;
+
+alter table public.books enable row level security;
+
+drop policy if exists "Public can read books" on public.books;
+create policy "Public can read books"
+  on public.books for select
+  using (true);
+
+drop policy if exists "Admin can manage books" on public.books;
+create policy "Admin can manage books"
+  on public.books for all
+  using (auth.uid() is not null)
+  with check (auth.uid() is not null);

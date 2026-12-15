@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import NewsletterForm from "@/components/newsletter-form";
-import { PROJECTS } from "@/data/projects";
 import { useSiteContent } from "@/lib/site-content";
 import { useAllWritings, getWritingHref } from "@/lib/writings-client";
-
-const latestProjects = PROJECTS.slice(0, 3);
+import { useAllProjects, getProjectHref } from "@/lib/projects-client";
 
 const typeBadgeColors: Record<string, string> = {
   Essay: "bg-[var(--accent-soft)] text-[var(--accent)]",
@@ -19,7 +17,9 @@ const typeBadgeColors: Record<string, string> = {
 export default function HomeClient() {
   const content = useSiteContent();
   const allWritings = useAllWritings();
+  const allProjects = useAllProjects();
   const latestWriting = allWritings.slice(0, 4);
+  const latestProjects = allProjects.slice(0, 3);
 
   return (
     <div className="mx-auto max-w-5xl px-6">
@@ -96,7 +96,7 @@ export default function HomeClient() {
             {latestProjects.map((project) => (
               <Link
                 key={project.slug}
-                href={`/projects/${project.slug}`}
+                href={getProjectHref(project)}
                 className="group rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-5 transition-all duration-200 hover:border-[var(--accent)]/40 hover:bg-[var(--bg-raised)]"
               >
                 <div className="flex items-center justify-between">
