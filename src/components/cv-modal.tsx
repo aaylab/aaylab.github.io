@@ -48,13 +48,13 @@ export default function CVModal({ open, onClose }: CVModalProps) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => window.print()}
+            <a
+              href="/Ayotomiwa-Oyewumi-CV.pdf"
+              download="Ayotomiwa-Oyewumi-CV.pdf"
               className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 font-[family-name:var(--font-body)] text-xs font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)]"
             >
-              Print / Save PDF
-            </button>
+              Download PDF
+            </a>
             <button
               type="button"
               onClick={onClose}
