@@ -21,6 +21,8 @@ function AdminDashboard() {
 
   // Writings from Supabase + static repo
   const [dbWritings, setDbWritings] = useState<DbWriting[]>([]);
+  const [syncingDb, setSyncingDb] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   // Page Copy state
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
@@ -86,7 +88,9 @@ function AdminDashboard() {
     }
   }, []);
 
-  // Merge DB writings over static WRITINGS by slug
+  // If Supabase has been populated (> 1 post, or use DB as source of truth once synced),
+  // show DB rows directly so deleted posts stay deleted; otherwise merge static fallback.
+  const hasSyncedDb = dbWritings.length > 1;
   const mergedCatalog: (WritingItem & { fromDb?: boolean; isPublished?: boolean })[] = (() => {
     const map = new Map<
       string,
@@ -107,13 +111,57 @@ function AdminDashboard() {
         isPublished: w.is_published,
       });
     }
-    for (const w of WRITINGS) {
-      if (!map.has(w.slug)) {
-        map.set(w.slug, { ...w, fromDb: false, isPublished: true });
+    if (!hasSyncedDb) {
+      for (const w of WRITINGS) {
+        if (!map.has(w.slug)) {
+          map.set(w.slug, { ...w, fromDb: false, isPublished: true });
+        }
       }
     }
     return Array.from(map.values());
   })();
+
+  const handleSyncToSupabase = async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    setSyncingDb(true);
+    setSyncMsg(null);
+    try {
+      const baseTime = new Date("2026-12-14T12:00:00Z").getTime();
+      const rows = WRITINGS.map((w, idx) => ({
+        slug: w.slug,
+        title: w.title,
+        type: w.type,
+        excerpt: w.excerpt || "",
+        content: w.content || "",
+        read_time: w.readTime || "1 min",
+        tags: w.tags || [],
+        images: w.images || [],
+        is_published: true,
+        published_date: w.date || "Dec 2026",
+        created_at: new Date(baseTime - idx * 3600_000).toISOString(),
+        updated_at: new Date().toISOString(),
+      }));
+
+      const { error } = await supabase
+        .from("writings")
+        .upsert(rows, { onConflict: "slug", ignoreDuplicates: true });
+
+      if (error) {
+        setSyncMsg(`Sync failed: ${error.message}`);
+      } else {
+        const { data } = await supabase
+          .from("writings")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (data) setDbWritings(data);
+        setSyncMsg(`Synced! All ${rows.length} Substack posts are now editable & deletable in Supabase.`);
+      }
+    } catch (err) {
+      setSyncMsg(err instanceof Error ? err.message : "Sync failed.");
+    } finally {
+      setSyncingDb(false);
+    }
+  };
 
   const handleDeleteDbPost = async (slug: string, title: string) => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -238,18 +286,41 @@ function AdminDashboard() {
       {/* TAB 1: WRITINGS */}
       {activeTab === "writings" && (
         <div>
-          <div className="mb-8 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/60 p-5">
-            <h3 className="font-[family-name:var(--font-headline)] text-sm font-bold text-[var(--fg)]">
-              Backend Storage:{" "}
-              {isSupabaseConfigured ? (
-                <span className="text-[var(--accent-bright)]">Supabase Connected ✓</span>
-              ) : (
-                <span className="text-[var(--fg-muted)]">Not Configured</span>
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/60 p-5">
+            <div>
+              <h3 className="font-[family-name:var(--font-headline)] text-sm font-bold text-[var(--fg)]">
+                Backend Storage:{" "}
+                {isSupabaseConfigured ? (
+                  <span className="text-[var(--accent-bright)]">Supabase Connected ✓</span>
+                ) : (
+                  <span className="text-[var(--fg-muted)]">Not Configured</span>
+                )}
+              </h3>
+              <p className="mt-1 font-[family-name:var(--font-body)] text-xs leading-relaxed text-[var(--fg-muted)]">
+                {hasSyncedDb
+                  ? "All posts are stored in Supabase — you can edit or delete any post below."
+                  : "Sync your existing Substack posts into Supabase once so you can edit or delete any of them."}
+              </p>
+              {syncMsg && (
+                <p className="mt-2 font-[family-name:var(--font-body)] text-xs text-[var(--accent-bright)]">
+                  {syncMsg}
+                </p>
               )}
-            </h3>
-            <p className="mt-1 font-[family-name:var(--font-body)] text-xs leading-relaxed text-[var(--fg-muted)]">
-              Posts published here save directly to your Supabase database and appear immediately on /writing, /feed, and the Home page.
-            </p>
+            </div>
+            {isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={handleSyncToSupabase}
+                disabled={syncingDb}
+                className="rounded-lg border border-[var(--accent)] bg-[var(--bg)] px-3.5 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[#F6F3EE] disabled:opacity-50"
+              >
+                {syncingDb
+                  ? "Syncing..."
+                  : hasSyncedDb
+                    ? `Re-sync Substack (${WRITINGS.length})`
+                    : `Import ${WRITINGS.length} Substack Posts to DB`}
+              </button>
+            )}
           </div>
 
           <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">

@@ -64,13 +64,9 @@ export function useAllWritings(): MergedWritingItem[] {
 
         if (error || !data || cancelled) return;
 
-        const dbItems = data.map((row) => dbRowToWritingItem(row));
-        const dbSlugs = new Set(dbItems.map((d) => d.slug));
-        const merged = [
-          ...dbItems,
-          ...WRITINGS.filter((w) => !dbSlugs.has(w.slug)),
-        ];
-        setItems(merged);
+        if (data.length > 0) {
+          setItems(data.map((row) => dbRowToWritingItem(row)));
+        }
       } catch {
         // keep static writings
       }
