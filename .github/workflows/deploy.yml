@@ -32,9 +32,9 @@ jobs:
 
       - name: Build with Next.js
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_ADMIN_PASSWORD: ${{ secrets.NEXT_PUBLIC_ADMIN_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://zutjalbgqiqfzoasrkqn.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1dGphbGJncWlxZnpvYXNya3FuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjA1NDUsImV4cCI6MjExMjkzNjU0NX0.sTay6Ztz94_ZBu-4RKyvjyZdTq-nxJSZ_L8Y02DLQI0' }}
+          NEXT_PUBLIC_BUTTONDOWN_USERNAME: ${{ secrets.NEXT_PUBLIC_BUTTONDOWN_USERNAME }}
         run: npm run build
 
       - name: Upload artifact

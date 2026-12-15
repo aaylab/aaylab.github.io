@@ -5,117 +5,88 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 interface AdminAuthContextType {
   isAuthenticated: boolean;
-  login: (password: string) => Promise<boolean>;
-  logout: () => void;
-  changePassword: (
-    currentPassword: string,
-    newPassword: string
-  ) => Promise<{ ok: boolean; error?: string }>;
+  userEmail: string | null;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  changePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const AdminAuthContext = createContext<AdminAuthContextType>({
   isAuthenticated: false,
-  login: async () => false,
-  logout: () => {},
+  userEmail: null,
+  login: async () => ({ ok: false }),
+  logout: async () => {},
   changePassword: async () => ({ ok: false }),
 });
 
-const DEFAULT_SECRET = "aylab2026";
-const AUTH_SESSION_KEY = "aylab_admin_auth";
-const PASSWORD_OVERRIDE_KEY = "aylab_admin_password_override";
-
-async function getActivePassword(): Promise<string> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", "admin_passphrase")
-        .maybeSingle();
-      if (data?.value) return String(data.value);
-    } catch {
-      // fall through to local/env
-    }
-  }
-
-  try {
-    const override = localStorage.getItem(PASSWORD_OVERRIDE_KEY);
-    if (override) return override;
-  } catch {
-    // ignore
-  }
-
-  return process.env.NEXT_PUBLIC_ADMIN_PASSWORD || DEFAULT_SECRET;
-}
-
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const authStatus = localStorage.getItem(AUTH_SESSION_KEY);
-      if (authStatus === "true") {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
         setIsAuthenticated(true);
+        setUserEmail(data.session.user.email || null);
       }
-    } catch {
-      // ignore storage errors
-    }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(Boolean(session?.user));
+      setUserEmail(session?.user?.email || null);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
-  const login = async (password: string) => {
-    const active = await getActivePassword();
-    if (password === active) {
-      try {
-        localStorage.setItem(AUTH_SESSION_KEY, "true");
-      } catch {
-        // ignore
-      }
-      setIsAuthenticated(true);
-      return true;
+  const login = async (
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: "Supabase is not configured." };
     }
-    return false;
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error || !data.session) {
+      return { ok: false, error: error?.message || "Invalid credentials." };
+    }
+
+    setIsAuthenticated(true);
+    setUserEmail(data.user?.email || null);
+    return { ok: true };
   };
 
-  const logout = () => {
-    try {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-    } catch {
-      // ignore
+  const logout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
     }
     setIsAuthenticated(false);
+    setUserEmail(null);
   };
 
   const changePassword = async (
-    currentPassword: string,
     newPassword: string
   ): Promise<{ ok: boolean; error?: string }> => {
     const trimmed = newPassword.trim();
     if (trimmed.length < 6) {
-      return { ok: false, error: "New passphrase must be at least 6 characters." };
+      return { ok: false, error: "New password must be at least 6 characters." };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: "Supabase is not configured." };
     }
 
-    const active = await getActivePassword();
-    if (currentPassword !== active) {
-      return { ok: false, error: "Current passphrase is incorrect." };
-    }
-
-    try {
-      localStorage.setItem(PASSWORD_OVERRIDE_KEY, trimmed);
-    } catch {
-      // ignore
-    }
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from("site_settings")
-          .upsert(
-            { key: "admin_passphrase", value: trimmed, updated_at: new Date().toISOString() },
-            { onConflict: "key" }
-          );
-      } catch {
-        // local override still saved
-      }
+    const { error } = await supabase.auth.updateUser({ password: trimmed });
+    if (error) {
+      return { ok: false, error: error.message };
     }
 
     return { ok: true };
@@ -123,7 +94,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AdminAuthContext.Provider
-      value={{ isAuthenticated, login, logout, changePassword }}
+      value={{ isAuthenticated, userEmail, login, logout, changePassword }}
     >
       {children}
     </AdminAuthContext.Provider>

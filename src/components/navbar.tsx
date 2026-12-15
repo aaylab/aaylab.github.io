@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useTheme } from "@/components/theme-provider";
 import CVModal from "@/components/cv-modal";
+import Logo from "@/components/logo";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -59,13 +60,16 @@ export default function Navbar() {
           {/* Brand */}
           <Link
             href="/"
-            className="group flex items-center gap-1 font-[family-name:var(--font-headline)] text-lg font-bold tracking-tight text-[var(--fg)]"
+            className="group flex items-center gap-2 font-[family-name:var(--font-headline)] text-lg font-bold tracking-tight text-[var(--fg)]"
           >
-            <span className="text-[var(--accent)] transition-colors group-hover:text-[var(--accent-bright)]">
-              AY
+            <Logo className="h-7 w-7 text-[var(--fg)] transition-transform duration-200 group-hover:scale-105" />
+            <span>
+              <span className="text-[var(--accent)] transition-colors group-hover:text-[var(--accent-bright)]">
+                AY
+              </span>
+              <span className="text-[var(--fg-muted)]">.</span>
+              <span>LAB</span>
             </span>
-            <span className="text-[var(--fg-muted)]">.</span>
-            <span>LAB</span>
           </Link>
 
           {/* Desktop nav links */}

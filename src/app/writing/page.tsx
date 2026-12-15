@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { WRITINGS } from "@/data/writings";
+import { useAllWritings, getWritingHref } from "@/lib/writings-client";
 
 const filters = [
   "All",
@@ -28,6 +28,7 @@ const FILTER_KEY = "aylab_writing_filter";
 const SEARCH_KEY = "aylab_writing_search";
 
 export default function WritingPage() {
+  const allWritings = useAllWritings();
   const [selectedFilter, setSelectedFilter] = useState<WritingFilter>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [restored, setRestored] = useState(false);
@@ -96,7 +97,7 @@ export default function WritingPage() {
   };
 
   const filteredWritings = useMemo(() => {
-    return WRITINGS.filter((item) => {
+    return allWritings.filter((item) => {
       const matchesFilter =
         selectedFilter === "All"
           ? true
@@ -113,7 +114,7 @@ export default function WritingPage() {
         );
       return matchesFilter && matchesSearch;
     });
-  }, [selectedFilter, searchQuery]);
+  }, [allWritings, selectedFilter, searchQuery]);
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16 md:py-24">
@@ -152,10 +153,10 @@ export default function WritingPage() {
         {filters.map((filter) => {
           const count =
             filter === "All"
-              ? WRITINGS.length
+              ? allWritings.length
               : filter === "Short Ramblings"
-                ? WRITINGS.filter((w) => w.tags?.includes("Short Ramblings")).length
-                : WRITINGS.filter((w) => w.type === filter).length;
+                ? allWritings.filter((w) => w.tags?.includes("Short Ramblings")).length
+                : allWritings.filter((w) => w.type === filter).length;
           return (
             <button
               key={filter}
@@ -202,7 +203,7 @@ export default function WritingPage() {
           {filteredWritings.map((piece) => (
             <Link
               key={piece.slug}
-              href={`/writing/${piece.slug}`}
+              href={getWritingHref(piece)}
               onClick={saveScrollPosition}
               className="group py-7 first:pt-0 transition-colors"
             >

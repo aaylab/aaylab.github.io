@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AdminAuthProvider, useAdminAuth } from "@/lib/admin-auth";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { WRITINGS } from "@/data/writings";
+import { isSupabaseConfigured, supabase, DbWriting } from "@/lib/supabase";
+import { WRITINGS, WritingItem } from "@/data/writings";
 import {
   DEFAULT_SITE_CONTENT,
   SiteContent,
@@ -16,8 +16,11 @@ import type { LocalSubscriber } from "@/components/newsletter-form";
 type AdminTab = "writings" | "pages" | "subscribers" | "security";
 
 function AdminDashboard() {
-  const { logout, changePassword } = useAdminAuth();
+  const { logout, changePassword, userEmail } = useAdminAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("writings");
+
+  // Writings from Supabase + static repo
+  const [dbWritings, setDbWritings] = useState<DbWriting[]>([]);
 
   // Page Copy state
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
@@ -28,7 +31,6 @@ function AdminDashboard() {
   const [copiedEmails, setCopiedEmails] = useState(false);
 
   // Security / Password state
-  const [currentPass, setCurrentPass] = useState("");
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
   const [passMsg, setPassMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -36,37 +38,91 @@ function AdminDashboard() {
   useEffect(() => {
     setSiteContent(loadLocalSiteContent());
 
-    try {
-      const localSubs: LocalSubscriber[] = JSON.parse(
-        localStorage.getItem("aylab_subscribers") || "[]"
-      );
-      setSubscribers(localSubs);
-    } catch {
-      // ignore
-    }
-
     if (isSupabaseConfigured && supabase) {
       (async () => {
         try {
-          const { data } = await supabase
-            .from("subscribers")
-            .select("email, subscribed_at")
-            .eq("is_active", true)
-            .order("subscribed_at", { ascending: false });
-          if (data) {
+          const [writingsRes, subsRes, contentRes] = await Promise.all([
+            supabase
+              .from("writings")
+              .select("*")
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("subscribers")
+              .select("email, subscribed_at")
+              .eq("is_active", true)
+              .order("subscribed_at", { ascending: false }),
+            supabase
+              .from("site_content")
+              .select("data")
+              .eq("id", "main")
+              .maybeSingle(),
+          ]);
+
+          if (writingsRes.data) setDbWritings(writingsRes.data);
+          if (subsRes.data) {
             setSubscribers(
-              data.map((d) => ({
+              subsRes.data.map((d) => ({
                 email: d.email,
                 subscribedAt: d.subscribed_at,
               }))
             );
           }
+          if (contentRes.data?.data) {
+            setSiteContent({ ...DEFAULT_SITE_CONTENT, ...contentRes.data.data });
+          }
         } catch {
           // ignore
         }
       })();
+    } else {
+      try {
+        const localSubs: LocalSubscriber[] = JSON.parse(
+          localStorage.getItem("aylab_subscribers") || "[]"
+        );
+        setSubscribers(localSubs);
+      } catch {
+        // ignore
+      }
     }
   }, []);
+
+  // Merge DB writings over static WRITINGS by slug
+  const mergedCatalog: (WritingItem & { fromDb?: boolean; isPublished?: boolean })[] = (() => {
+    const map = new Map<
+      string,
+      WritingItem & { fromDb?: boolean; isPublished?: boolean }
+    >();
+    for (const w of dbWritings) {
+      map.set(w.slug, {
+        slug: w.slug,
+        title: w.title,
+        type: w.type,
+        date: w.published_date || "Recent",
+        readTime: w.read_time,
+        excerpt: w.excerpt,
+        content: w.content,
+        tags: w.tags,
+        images: w.images,
+        fromDb: true,
+        isPublished: w.is_published,
+      });
+    }
+    for (const w of WRITINGS) {
+      if (!map.has(w.slug)) {
+        map.set(w.slug, { ...w, fromDb: false, isPublished: true });
+      }
+    }
+    return Array.from(map.values());
+  })();
+
+  const handleDeleteDbPost = async (slug: string, title: string) => {
+    if (!isSupabaseConfigured || !supabase) return;
+    if (!confirm(`Delete "${title}" from Supabase?`)) return;
+    const { error } = await supabase.from("writings").delete().eq("slug", slug);
+    if (!error) {
+      setDbWritings((prev) => prev.filter((w) => w.slug !== slug));
+    }
+  };
 
   const handleSavePages = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,16 +164,15 @@ function AdminDashboard() {
     e.preventDefault();
     setPassMsg(null);
     if (newPass !== confirmPass) {
-      setPassMsg({ type: "err", text: "New passphrases do not match." });
+      setPassMsg({ type: "err", text: "Passwords do not match." });
       return;
     }
-    const res = await changePassword(currentPass, newPass);
+    const res = await changePassword(newPass);
     if (!res.ok) {
-      setPassMsg({ type: "err", text: res.error || "Could not update passphrase." });
+      setPassMsg({ type: "err", text: res.error || "Could not update password." });
       return;
     }
-    setPassMsg({ type: "ok", text: "Passphrase updated successfully." });
-    setCurrentPass("");
+    setPassMsg({ type: "ok", text: "Account password updated successfully." });
     setNewPass("");
     setConfirmPass("");
   };
@@ -130,7 +185,7 @@ function AdminDashboard() {
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[var(--accent-bright)]" />
             <span className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-wider text-[var(--accent-bright)]">
-              Studio Workspace
+              Studio Workspace {userEmail ? `· ${userEmail}` : ""}
             </span>
           </div>
           <h1 className="mt-1 font-[family-name:var(--font-headline)] text-3xl font-extrabold text-[var(--fg)]">
@@ -150,7 +205,7 @@ function AdminDashboard() {
             onClick={logout}
             className="rounded-lg border border-[var(--border)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
           >
-            Lock Studio
+            Sign Out
           </button>
         </div>
       </div>
@@ -159,7 +214,7 @@ function AdminDashboard() {
       <div className="mb-8 flex flex-wrap gap-2">
         {(
           [
-            { id: "writings", label: `Writings (${WRITINGS.length})` },
+            { id: "writings", label: `Writings (${mergedCatalog.length})` },
             { id: "pages", label: "Edit Page Copy" },
             { id: "subscribers", label: `Newsletter (${subscribers.length})` },
             { id: "security", label: "Security" },
@@ -189,18 +244,16 @@ function AdminDashboard() {
               {isSupabaseConfigured ? (
                 <span className="text-[var(--accent-bright)]">Supabase Connected ✓</span>
               ) : (
-                <span className="text-[var(--fg-muted)]">Local Storage / Repo Mode</span>
+                <span className="text-[var(--fg-muted)]">Not Configured</span>
               )}
             </h3>
             <p className="mt-1 font-[family-name:var(--font-body)] text-xs leading-relaxed text-[var(--fg-muted)]">
-              {isSupabaseConfigured
-                ? "New publications, page edits, and subscribers synchronize with your remote Supabase database."
-                : "Running in local mode. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to sync across all devices."}
+              Posts published here save directly to your Supabase database and appear immediately on /writing, /feed, and the Home page.
             </p>
           </div>
 
           <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">
-            {WRITINGS.map((piece) => (
+            {mergedCatalog.map((piece) => (
               <div
                 key={piece.slug}
                 className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
@@ -213,6 +266,11 @@ function AdminDashboard() {
                     <span className="font-[family-name:var(--font-mono)] text-xs text-[var(--fg-muted)]">
                       {piece.date}
                     </span>
+                    {piece.fromDb && (
+                      <span className="rounded bg-[var(--bg)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-[var(--accent)]">
+                        {piece.isPublished ? "Live DB" : "Draft"}
+                      </span>
+                    )}
                   </div>
                   <h3 className="mt-1 font-[family-name:var(--font-headline)] text-base font-bold text-[var(--fg)]">
                     {piece.title}
@@ -221,7 +279,11 @@ function AdminDashboard() {
 
                 <div className="flex items-center gap-3">
                   <Link
-                    href={`/writing/${piece.slug}`}
+                    href={
+                      piece.fromDb
+                        ? `/writing/post?slug=${piece.slug}`
+                        : `/writing/${piece.slug}`
+                    }
                     target="_blank"
                     className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
@@ -233,6 +295,15 @@ function AdminDashboard() {
                   >
                     Edit
                   </Link>
+                  {piece.fromDb && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDbPost(piece.slug, piece.title)}
+                      className="rounded border border-[var(--border)] px-2 py-1 font-[family-name:var(--font-body)] text-xs text-rose-400 hover:border-rose-400"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -243,7 +314,6 @@ function AdminDashboard() {
       {/* TAB 2: EDIT PAGE COPY */}
       {activeTab === "pages" && (
         <form onSubmit={handleSavePages} className="space-y-8">
-          {/* Home Page Copy */}
           <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
             <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
               Home Page
@@ -331,7 +401,6 @@ function AdminDashboard() {
             </div>
           </div>
 
-          {/* About Page Copy */}
           <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
             <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
               About Page
@@ -362,7 +431,6 @@ function AdminDashboard() {
             </div>
           </div>
 
-          {/* Now Page Copy */}
           <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
             <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
               Now Page
@@ -404,7 +472,7 @@ function AdminDashboard() {
             <div className="flex items-center gap-3">
               {pageSaved && (
                 <span className="text-xs font-medium text-[var(--accent-bright)]">
-                  Saved! ✓
+                  Saved to Supabase! ✓
                 </span>
               )}
               <button
@@ -427,7 +495,7 @@ function AdminDashboard() {
                 Newsletter Subscribers ({subscribers.length})
               </h2>
               <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                Signups are saved to Supabase (when connected) &amp; local storage. Export CSV to import into Substack/Buttondown, or send a BCC dispatch.
+                Stored securely in Supabase. Export CSV to import into Substack/Buttondown, or send a BCC dispatch.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -462,7 +530,7 @@ function AdminDashboard() {
 
           {subscribers.length === 0 ? (
             <div className="rounded-xl border border-[var(--border)] p-10 text-center text-xs text-[var(--fg-muted)]">
-              No subscribers yet. Test the subscribe form on the home page or any article!
+              No subscribers yet.
             </div>
           ) : (
             <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/30">
@@ -488,33 +556,24 @@ function AdminDashboard() {
         </div>
       )}
 
-      {/* TAB 4: SECURITY / CHANGE PASSPHRASE */}
+      {/* TAB 4: SECURITY / CHANGE PASSWORD */}
       {activeTab === "security" && (
         <div className="max-w-md rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/40 p-6">
           <h2 className="font-[family-name:var(--font-headline)] text-lg font-bold text-[var(--fg)]">
-            Change Studio Passphrase
+            Change Account Password
           </h2>
           <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            Updates your admin passphrase in browser storage (and Supabase{" "}
-            <code>site_settings</code> when connected).
+            Updates your Supabase login password for{" "}
+            <span className="font-[family-name:var(--font-mono)] text-[var(--fg)]">
+              {userEmail || "your admin account"}
+            </span>
+            .
           </p>
 
           <form onSubmit={handleChangePassword} className="mt-5 space-y-3">
             <div>
               <label className="block text-xs text-[var(--fg-muted)]">
-                Current Passphrase
-              </label>
-              <input
-                type="password"
-                required
-                value={currentPass}
-                onChange={(e) => setCurrentPass(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[var(--fg-muted)]">
-                New Passphrase (min 6 chars)
+                New Password (min 6 chars)
               </label>
               <input
                 type="password"
@@ -526,7 +585,7 @@ function AdminDashboard() {
             </div>
             <div>
               <label className="block text-xs text-[var(--fg-muted)]">
-                Confirm New Passphrase
+                Confirm New Password
               </label>
               <input
                 type="password"
@@ -553,7 +612,7 @@ function AdminDashboard() {
               type="submit"
               className="w-full rounded-lg bg-[var(--accent)] py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] hover:bg-[var(--accent-bright)]"
             >
-              Update Passphrase
+              Update Password
             </button>
           </form>
         </div>
@@ -564,14 +623,19 @@ function AdminDashboard() {
 
 function PasswordGate() {
   const { login } = useAdminAuth();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await login(password);
-    if (!success) {
-      setError(true);
+    setError(null);
+    setSubmitting(true);
+    const res = await login(email, password);
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.error || "Invalid credentials.");
     }
   };
 
@@ -583,35 +647,48 @@ function PasswordGate() {
             🔒
           </div>
           <h1 className="mt-4 font-[family-name:var(--font-headline)] text-2xl font-bold text-[var(--fg)]">
-            Studio Keyhole
+            Studio Sign In
           </h1>
           <p className="mt-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-            Enter your passphrase to unlock the publishing studio.
+            Sign in with your Supabase admin account.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3">
           <input
-            type="password"
+            type="email"
             autoFocus
+            required
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(null);
+            }}
+            placeholder="Admin email"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)] outline-none transition-colors focus:border-[var(--accent)]"
+          />
+          <input
+            type="password"
+            required
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              setError(false);
+              setError(null);
             }}
-            placeholder="Enter passphrase"
+            placeholder="Password"
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)] outline-none transition-colors focus:border-[var(--accent)]"
           />
           {error && (
             <p className="font-[family-name:var(--font-body)] text-xs text-rose-500">
-              Incorrect passphrase. Please try again.
+              {error}
             </p>
           )}
           <button
             type="submit"
-            className="rounded-lg bg-[var(--accent)] py-2.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[var(--accent-bright)]"
+            disabled={submitting}
+            className="rounded-lg bg-[var(--accent)] py-2.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[var(--accent-bright)] disabled:opacity-50"
           >
-            Unlock Studio
+            {submitting ? "Signing in..." : "Unlock Studio"}
           </button>
         </form>
       </div>

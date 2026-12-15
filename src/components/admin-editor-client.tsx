@@ -1,42 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AdminAuthProvider, useAdminAuth } from "@/lib/admin-auth";
 import WritingEditor from "@/components/writing-editor";
 import { WRITINGS, WritingItem } from "@/data/writings";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { extractImagesFromHtml } from "@/lib/writings-client";
 
 function EditorWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const slugParam = searchParams.get("slug");
 
-  const existingPiece = slugParam
+  const existingStatic = slugParam
     ? WRITINGS.find((w) => w.slug === slugParam)
     : null;
 
-  const [title, setTitle] = useState(existingPiece?.title || "");
-  const [slug, setSlug] = useState(existingPiece?.slug || "");
+  const [title, setTitle] = useState(existingStatic?.title || "");
+  const [slug, setSlug] = useState(existingStatic?.slug || "");
   const [type, setType] = useState<WritingItem["type"]>(
-    existingPiece?.type || "Essay"
+    existingStatic?.type || "Essay"
   );
-  const [excerpt, setExcerpt] = useState(existingPiece?.excerpt || "");
-  const [content, setContent] = useState(existingPiece?.content || "");
-  const [tags, setTags] = useState(existingPiece?.tags?.join(", ") || "");
+  const [excerpt, setExcerpt] = useState(existingStatic?.excerpt || "");
+  const [content, setContent] = useState(existingStatic?.content || "");
+  const [tags, setTags] = useState(existingStatic?.tags?.join(", ") || "");
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPreview, setIsPreview] = useState(false);
+
+  // Load latest version from Supabase if editing an existing slug
+  useEffect(() => {
+    if (!slugParam || !isSupabaseConfigured || !supabase) return;
+    (async () => {
+      const { data } = await supabase
+        .from("writings")
+        .select("*")
+        .eq("slug", slugParam)
+        .maybeSingle();
+      if (data) {
+        setTitle(data.title || "");
+        setSlug(data.slug || slugParam);
+        setType(data.type || "Essay");
+        setExcerpt(data.excerpt || "");
+        setContent(data.content || "");
+        setTags(Array.isArray(data.tags) ? data.tags.join(", ") : "");
+      }
+    })();
+  }, [slugParam]);
 
   // Auto-generate slug from title
   const handleTitleChange = (val: string) => {
     setTitle(val);
-    if (!existingPiece) {
+    if (!slugParam) {
       setSlug(
         val
           .toLowerCase()
           .replace(/[^\w\s-]/g, "")
           .replace(/\s+/g, "-")
+          .replace(/^-+|-+$/g, "")
       );
     }
   };
@@ -47,51 +70,60 @@ function EditorWorkspace() {
   const estimatedReadTime = `${Math.max(1, Math.ceil(wordCount / 200))} min`;
 
   const handleSave = async (publish: boolean) => {
-    if (!title || !slug) {
-      alert("Please enter a title and slug.");
+    setErrorMsg(null);
+    if (!title.trim() || !slug.trim()) {
+      setErrorMsg("Please enter a title and URL slug.");
       return;
     }
 
     setStatus("saving");
 
+    const extractedImages = extractImagesFromHtml(content);
+    const parsedTags = tags
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
     const payload = {
-      title,
-      slug,
+      title: title.trim(),
+      slug: slug.trim(),
       type,
-      excerpt: excerpt || title,
+      excerpt:
+        excerpt.trim() ||
+        plainText.trim().slice(0, 160) ||
+        title.trim(),
       content,
       read_time: estimatedReadTime,
-      tags: tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags: parsedTags,
+      images: extractedImages,
       is_published: publish,
+      published_date: new Date().toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+      }),
       updated_at: new Date().toISOString(),
     };
 
     if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase
-          .from("writings")
-          .upsert([payload], { onConflict: "slug" });
-        if (error) throw error;
-      } catch (err) {
-        console.error("Supabase save error:", err);
+      const { error } = await supabase
+        .from("writings")
+        .upsert([payload], { onConflict: "slug" });
+      if (error) {
+        setStatus("idle");
+        setErrorMsg(`Save failed: ${error.message}`);
+        return;
       }
     } else {
-      const savedDrafts = JSON.parse(
-        localStorage.getItem("aylab_local_drafts") || "{}"
-      );
-      savedDrafts[slug] = payload;
-      localStorage.setItem("aylab_local_drafts", JSON.stringify(savedDrafts));
+      setStatus("idle");
+      setErrorMsg("Supabase is not configured.");
+      return;
     }
 
     setStatus("saved");
     setTimeout(() => setStatus("idle"), 2500);
 
     if (publish) {
-      alert(`"${title}" published successfully!`);
-      router.push("/admin");
+      router.push(`/writing/post?slug=${encodeURIComponent(slug.trim())}`);
     }
   };
 
@@ -106,7 +138,7 @@ function EditorWorkspace() {
           ← Return to Studio
         </Link>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="font-[family-name:var(--font-mono)] text-xs text-[var(--fg-muted)]">
             {wordCount} words · {estimatedReadTime} read
           </span>
@@ -125,25 +157,30 @@ function EditorWorkspace() {
             disabled={status === "saving"}
             className="rounded-lg border border-[var(--border)] px-3.5 py-1.5 font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] disabled:opacity-50"
           >
-            {status === "saving" ? "Saving..." : "Save Draft"}
+            {status === "saving" ? "Saving..." : status === "saved" ? "Draft Saved ✓" : "Save Draft"}
           </button>
 
           <button
             type="button"
             onClick={() => handleSave(true)}
             disabled={status === "saving"}
-            className="rounded-lg bg-[#C87A4B] px-4 py-1.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[#E08A54] disabled:opacity-50"
+            className="rounded-lg bg-[var(--accent)] px-4 py-1.5 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE] transition-colors hover:bg-[var(--accent-bright)] disabled:opacity-50"
           >
-            Publish
+            Publish Live
           </button>
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="mb-6 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-400">
+          {errorMsg}
+        </div>
+      )}
+
       {isPreview ? (
-        /* Preview Mode */
         <article className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-8 md:p-12">
           <div className="mb-3 flex items-center gap-2">
-            <span className="rounded-full bg-[#C87A4B]/15 px-2.5 py-0.5 font-[family-name:var(--font-body)] text-xs font-medium text-[#E08A54]">
+            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-[family-name:var(--font-body)] text-xs font-medium text-[var(--accent-bright)]">
               {type}
             </span>
             <span className="font-[family-name:var(--font-mono)] text-xs text-[var(--fg-muted)]">
@@ -159,14 +196,12 @@ function EditorWorkspace() {
             </p>
           )}
           <div
-            className="prose mt-8"
+            className={`prose mt-8 ${type === "Poem" ? "text-center" : ""}`}
             dangerouslySetInnerHTML={{ __html: content }}
           />
         </article>
       ) : (
-        /* Drafting Mode */
         <div className="flex flex-col gap-6">
-          {/* Metadata Controls */}
           <div className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-raised)]/60 p-5 sm:grid-cols-3">
             <div>
               <label className="block font-[family-name:var(--font-body)] text-xs font-medium text-[var(--fg-muted)]">
@@ -175,7 +210,7 @@ function EditorWorkspace() {
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as WritingItem["type"])}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] outline-none focus:border-[#C87A4B]"
+                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
               >
                 <option value="Essay">Essay</option>
                 <option value="Poem">Poetry & Verse</option>
@@ -194,7 +229,7 @@ function EditorWorkspace() {
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="my-new-piece"
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[#C87A4B]"
+                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
               />
             </div>
 
@@ -206,13 +241,12 @@ function EditorWorkspace() {
                 type="text"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="Engineering, Craft, Lagos"
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] outline-none focus:border-[#C87A4B]"
+                placeholder="Poetry, Craft, Lagos"
+                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
               />
             </div>
           </div>
 
-          {/* Title input */}
           <input
             type="text"
             value={title}
@@ -221,22 +255,20 @@ function EditorWorkspace() {
             className="w-full bg-transparent font-[family-name:var(--font-headline)] text-3xl font-extrabold tracking-tight text-[var(--fg)] placeholder-[var(--fg-muted)]/40 outline-none md:text-5xl"
           />
 
-          {/* Excerpt input */}
           <textarea
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
             rows={2}
             placeholder="Short teaser / excerpt for preview cards..."
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-raised)] p-3 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)]/50 outline-none focus:border-[#C87A4B]"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-raised)] p-3 font-[family-name:var(--font-body)] text-xs text-[var(--fg)] placeholder-[var(--fg-muted)]/50 outline-none focus:border-[var(--accent)]"
           />
 
-          {/* TipTap Substack-style Editor */}
           <WritingEditor
             content={content}
             onChange={setContent}
             placeholder={
               type === "Poem"
-                ? "Let your lines fall into rhythm..."
+                ? "Write your lines or drop/upload a poem picture..."
                 : "Begin crafting your thoughts here..."
             }
           />
@@ -253,13 +285,13 @@ function EditorGate() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <p className="font-[family-name:var(--font-body)] text-xs text-[var(--fg-muted)]">
-          Passphrase required to enter publishing studio.
+          Sign in required to enter publishing studio.
         </p>
         <Link
           href="/admin"
-          className="rounded-lg bg-[#C87A4B] px-4 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE]"
+          className="rounded-lg bg-[var(--accent)] px-4 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[#F6F3EE]"
         >
-          Unlock via Admin
+          Sign in via Studio
         </Link>
       </div>
     );

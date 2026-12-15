@@ -3,11 +3,10 @@
 import Link from "next/link";
 import NewsletterForm from "@/components/newsletter-form";
 import { PROJECTS } from "@/data/projects";
-import { WRITINGS } from "@/data/writings";
 import { useSiteContent } from "@/lib/site-content";
+import { useAllWritings, getWritingHref } from "@/lib/writings-client";
 
 const latestProjects = PROJECTS.slice(0, 3);
-const latestWriting = WRITINGS.slice(0, 4);
 
 const typeBadgeColors: Record<string, string> = {
   Essay: "bg-[var(--accent-soft)] text-[var(--accent)]",
@@ -19,6 +18,8 @@ const typeBadgeColors: Record<string, string> = {
 
 export default function HomeClient() {
   const content = useSiteContent();
+  const allWritings = useAllWritings();
+  const latestWriting = allWritings.slice(0, 4);
 
   return (
     <div className="mx-auto max-w-5xl px-6">
@@ -142,7 +143,7 @@ export default function HomeClient() {
             {latestWriting.map((piece) => (
               <Link
                 key={piece.slug}
-                href={`/writing/${piece.slug}`}
+                href={getWritingHref(piece)}
                 className="group flex flex-col gap-1.5 py-4 first:pt-0 last:pb-0 transition-colors"
               >
                 <div className="flex items-center gap-2.5">

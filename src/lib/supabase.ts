@@ -22,6 +22,8 @@ export interface DbWriting {
   content: string;
   read_time: string;
   tags: string[];
+  images?: string[];
+  published_date?: string;
   is_published: boolean;
   created_at?: string;
   updated_at?: string;

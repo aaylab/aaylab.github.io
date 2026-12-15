@@ -2,8 +2,12 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { WRITINGS, WritingItem } from "@/data/writings";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  useAllWritings,
+  getWritingHref,
+  MergedWritingItem,
+} from "@/lib/writings-client";
 
 interface FeedComment {
   id: string;
@@ -48,6 +52,7 @@ function extractImagesFromHtml(html: string): string[] {
 }
 
 export default function PoemFeedPage() {
+  const allWritings = useAllWritings();
   const [feedTab, setFeedTab] = useState<"poems" | "ramblings" | "all">("poems");
   const [likes, setLikes] = useState<LikesState>({});
   const [comments, setComments] = useState<CommentsState>({});
@@ -58,7 +63,7 @@ export default function PoemFeedPage() {
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
 
   const feedItems = useMemo(() => {
-    return WRITINGS.filter((item) => {
+    return allWritings.filter((item) => {
       const isPoem =
         item.type === "Poem" ||
         item.tags?.includes("Poetry") ||
@@ -70,7 +75,7 @@ export default function PoemFeedPage() {
       if (feedTab === "ramblings") return isNoteOrRambling && !isPoem;
       return isPoem || isNoteOrRambling;
     });
-  }, [feedTab]);
+  }, [allWritings, feedTab]);
 
   // Load likes & comments from localStorage (and Supabase if configured)
   useEffect(() => {
@@ -148,9 +153,16 @@ export default function PoemFeedPage() {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
-          .from("feed_likes")
-          .upsert({ slug, count: nextCount }, { onConflict: "slug" });
+        const { data: serverCount } = await supabase.rpc("toggle_feed_like", {
+          target_slug: slug,
+          delta: nextLiked ? 1 : -1,
+        });
+        if (typeof serverCount === "number") {
+          setLikes((prev) => ({
+            ...prev,
+            [slug]: { count: serverCount, liked: nextLiked },
+          }));
+        }
       } catch {
         // ignore
       }
@@ -250,7 +262,7 @@ export default function PoemFeedPage() {
 
       {/* Stream */}
       <div className="flex flex-col divide-y divide-[var(--border)]">
-        {feedItems.map((item: WritingItem) => {
+        {feedItems.map((item: MergedWritingItem) => {
           const text = stripTagsToText(item.content);
           const imgs =
             item.images && item.images.length > 0
@@ -284,7 +296,7 @@ export default function PoemFeedPage() {
                 </div>
 
                 <Link
-                  href={`/writing/${item.slug}`}
+                  href={getWritingHref(item)}
                   className="rounded-full border border-[var(--border)] px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-[var(--fg-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--fg)]"
                 >
                   {item.type} ↗
