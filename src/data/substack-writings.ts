@@ -39,7 +39,7 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
     "type": "Poem",
     "date": "Dec 2026",
     "readTime": "1 min",
-    "excerpt": "Day 28 \n\nPoetry a day till I tire. \n\nSorry I dissapeared, final-year in university is really something mehn.",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -64,11 +64,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-385768654",
-    "title": "Poetry a day till tire:",
+    "title": "Day 27",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till tire:\n\nDay 27",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -81,11 +81,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-384712723",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 26",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 26\n\nthanks @neverreallyonyi for the inspiration.",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -98,11 +98,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-383679173",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 25",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 25",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -115,11 +115,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-383672659",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 24",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 24",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -132,11 +132,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-381503985",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 23",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 23",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -161,11 +161,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-379494475",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 21",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 21 (3 weeks 🎉)",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -178,11 +178,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-379490675",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 20",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 20 (sorry its late)",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -195,11 +195,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-377465842",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 19",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 19",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -212,11 +212,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-376562879",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 18",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 18",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -229,11 +229,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-376012753",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 17",
     "type": "Poem",
     "date": "Nov 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 17",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -246,11 +246,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-375400016",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 16",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 16",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -263,11 +263,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-374632449",
-    "title": "Poetry a day till I tire:",
+    "title": "IS IT TILL WE ARE STATISTICS? - Day 15",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 15\n\nIs it till we are statistics?",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -294,11 +294,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-373344291",
-    "title": "Poetry every day till I tire:",
+    "title": "INFINITY - Day 14",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire:\n\nDay 14\n\nInfinity -  I ventured into the abyss",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -311,11 +311,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-372985910",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 13",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 13",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -328,11 +328,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-371678753",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 12",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 12",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -345,11 +345,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-371121694",
-    "title": "Poetry a day till I tire:",
+    "title": "Day 11",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry a day till I tire:\n\nDay 11",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -362,11 +362,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-370259463",
-    "title": "Poem a day till I tire:",
+    "title": "Day 10",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire:\n\nDay 10",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -379,11 +379,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-369432237",
-    "title": "Poetry every day till I tire:",
+    "title": "Day 9",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire:\n\nDay 9",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -396,11 +396,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-368700790",
-    "title": "Poetry every day till I tire:",
+    "title": "Day 8",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire:\n\nDay 8",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -413,11 +413,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-367803262",
-    "title": "Poetry every day till I tire:",
+    "title": "Day 7",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire:\n\nDay 7",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -444,11 +444,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-366306083",
-    "title": "Poetry every day till I tire",
+    "title": "Day 6",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire\n\nDay 6",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -462,11 +462,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-366302312",
-    "title": "Poetry every day till I tire:",
+    "title": "Day 5",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poetry every day till I tire:\n\nDay 5",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -480,11 +480,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-364206188",
-    "title": "Poem a day till I tire:",
+    "title": "ANDOR - Day 4",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire:\n\n# Day4\n\nANDOR\n\nand in the dust that arose\n\nup high and up high\n\nbecause of the chaos\n\ndown low and down low,\n\nthe gods that were onc...",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -494,11 +494,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-364205922",
-    "title": "Poem a day till I tire:",
+    "title": "ANDOR - Day 4",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire:\n\n# Day4\n\nANDOR\n\nand in the dust that arose\n\nup high and up high\n\nbecause of the chaos\n\ndown low and down low,\n\nthe gods that were onc...",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -508,11 +508,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-364201053",
-    "title": "Poem a day till I tire:",
+    "title": "Day 3",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire:\n\n#day3\n\nHere I am\n\nstaring at his face,\n\nhis wall of a face\n\nrigid and unmoving,\n\nsave for his lips \n\nsaying things I cannot hear,\n\no...",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -522,11 +522,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-362842705",
-    "title": "Poem a day till I tire. #Day2",
+    "title": "UNTITLED - Day 2",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire. #Day2\n\nUNTITLED\n\nI thought my heartache would end,\n\nterminated by the lengthy distance.\n\nMy soul cleansed by the waters of your absen...",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",
@@ -536,11 +536,11 @@ export const SUBSTACK_WRITINGS: WritingItem[] = [
   },
   {
     "slug": "note-361681808",
-    "title": "Poem a day till I tire:",
+    "title": "Day 1",
     "type": "Poem",
     "date": "Oct 2026",
     "readTime": "1 min",
-    "excerpt": "Poem a day till I tire: \n\nDay 1\n\nSometimes I look at you\n\nA quick glance\n\nBarely a second long.\n\nThen I close my eyes to memorise\n\nYou.\n\nYour features\n\nA sna...",
+    "excerpt": "Poetry a day till I tire",
     "tags": [
       "Substack",
       "Poetry",

@@ -163,6 +163,38 @@ function AdminDashboard() {
     }
   };
 
+  const handleNormalizePoemTitles = async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    setSyncingDb(true);
+    setSyncMsg(null);
+    try {
+      const targets = WRITINGS.filter(
+        (w) =>
+          w.type === "Poem" &&
+          w.slug !== "note-411798908" &&
+          w.excerpt === "Poetry a day till I tire"
+      );
+      let count = 0;
+      for (const w of targets) {
+        const { error } = await supabase
+          .from("writings")
+          .update({ title: w.title, excerpt: w.excerpt })
+          .eq("slug", w.slug);
+        if (!error) count++;
+      }
+      const { data } = await supabase
+        .from("writings")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (data) setDbWritings(data);
+      setSyncMsg(`Updated titles & descriptions for ${count} past poem(s) to match your Day 29/30 format.`);
+    } catch (err) {
+      setSyncMsg(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setSyncingDb(false);
+    }
+  };
+
   const handleDeleteDbPost = async (slug: string, title: string) => {
     if (!isSupabaseConfigured || !supabase) return;
     if (!confirm(`Delete "${title}" from Supabase?`)) return;
@@ -308,18 +340,30 @@ function AdminDashboard() {
               )}
             </div>
             {isSupabaseConfigured && (
-              <button
-                type="button"
-                onClick={handleSyncToSupabase}
-                disabled={syncingDb}
-                className="rounded-lg border border-[var(--accent)] bg-[var(--bg)] px-3.5 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[#F6F3EE] disabled:opacity-50"
-              >
-                {syncingDb
-                  ? "Syncing..."
-                  : hasSyncedDb
-                    ? `Re-sync Substack (${WRITINGS.length})`
-                    : `Import ${WRITINGS.length} Substack Posts to DB`}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {hasSyncedDb && (
+                  <button
+                    type="button"
+                    onClick={handleNormalizePoemTitles}
+                    disabled={syncingDb}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-[family-name:var(--font-body)] text-xs font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)] disabled:opacity-50"
+                  >
+                    Normalize Poem Titles
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSyncToSupabase}
+                  disabled={syncingDb}
+                  className="rounded-lg border border-[var(--accent)] bg-[var(--bg)] px-3.5 py-2 font-[family-name:var(--font-headline)] text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[#F6F3EE] disabled:opacity-50"
+                >
+                  {syncingDb
+                    ? "Syncing..."
+                    : hasSyncedDb
+                      ? `Re-sync Substack (${WRITINGS.length})`
+                      : `Import ${WRITINGS.length} Substack Posts to DB`}
+                </button>
+              </div>
             )}
           </div>
 
